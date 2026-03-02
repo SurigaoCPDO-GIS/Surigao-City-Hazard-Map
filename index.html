@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/MUNICIPALWATER_SC_1.js"></script>
+        <script src="data/TSUNAMI_2.js"></script>
+        <script src="data/STORMSURGEADVISORY4_3.js"></script>
+        <script src="data/STORMSURGEADVISORY3_4.js"></script>
+        <script src="data/STORMSURGEADVISORY2_5.js"></script>
+        <script src="data/STORMSURGEADVISORY1_6.js"></script>
+        <script src="data/STORMSURGEOUTDATED_7.js"></script>
+        <script src="data/SEALEVELRISE2METERSSUSCEPTIBILITY_8.js"></script>
+        <script src="data/RAININDUCEDLANDSLIDESUSCEPTIBILITY_9.js"></script>
+        <script src="data/LIQUEFACTIONSUSCEPTIBILITY_10.js"></script>
+        <script src="data/GROUNDRUPTURE_11.js"></script>
+        <script src="data/GROUNDSHAKINGSUSCEPTIBILITY_12.js"></script>
+        <script src="data/FLOODSUSCEPTIBILITY_13.js"></script>
+        <script src="data/RiversCreek_14.js"></script>
+        <script src="data/CITY_ROAD_AND_STREETS_NAME_15.js"></script>
+        <script src="data/SURIGAOCITYBOUNDARY_TEMP_LAND_16.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: 'rgba(255, 255, 0, 1.00)',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: 'rgba(255, 255, 0, 1.00)',
+                fillOpacity: 1
+              });
+            }
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:27, minZoom:1
+        }).fitBounds([[9.64822051155842,125.35267044968118],[9.94258998922469,125.75728863916724]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 27,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleSatellite_0;
+        map.addLayer(layer_GoogleSatellite_0);
+        function pop_MUNICIPALWATER_SC_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+        }
+
+        function style_MUNICIPALWATER_SC_1_0() {
+            return {
+                pane: 'pane_MUNICIPALWATER_SC_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '1.0,2.0',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_MUNICIPALWATER_SC_1');
+        map.getPane('pane_MUNICIPALWATER_SC_1').style.zIndex = 401;
+        map.getPane('pane_MUNICIPALWATER_SC_1').style['mix-blend-mode'] = 'normal';
+        var layer_MUNICIPALWATER_SC_1 = new L.geoJson(json_MUNICIPALWATER_SC_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MUNICIPALWATER_SC_1',
+            layerName: 'layer_MUNICIPALWATER_SC_1',
+            pane: 'pane_MUNICIPALWATER_SC_1',
+            onEachFeature: pop_MUNICIPALWATER_SC_1,
+            style: style_MUNICIPALWATER_SC_1_0,
+        });
+        bounds_group.addLayer(layer_MUNICIPALWATER_SC_1);
+        map.addLayer(layer_MUNICIPALWATER_SC_1);
+        function pop_TSUNAMI_2(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+        }
+
+        function style_TSUNAMI_2_0() {
+            return {
+                pane: 'pane_TSUNAMI_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,26,28,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_TSUNAMI_2');
+        map.getPane('pane_TSUNAMI_2').style.zIndex = 402;
+        map.getPane('pane_TSUNAMI_2').style['mix-blend-mode'] = 'normal';
+        var layer_TSUNAMI_2 = new L.geoJson(json_TSUNAMI_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_TSUNAMI_2',
+            layerName: 'layer_TSUNAMI_2',
+            pane: 'pane_TSUNAMI_2',
+            onEachFeature: pop_TSUNAMI_2,
+            style: style_TSUNAMI_2_0,
+        });
+        bounds_group.addLayer(layer_TSUNAMI_2);
+        function pop_STORMSURGEADVISORY4_3(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['HAZ'] !== null ? autolinker.link(String(feature.properties['HAZ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SUSCEPTIBILITY'] !== null ? autolinker.link(String(feature.properties['SUSCEPTIBILITY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_STORMSURGEADVISORY4_3_0(feature) {
+            switch(String(feature.properties['SUSCEPTIBILITY'])) {
+                case '3 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY4_3',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,30,30,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '2 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY4_3',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,150,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '1 METER':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY4_3',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,0,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_STORMSURGEADVISORY4_3');
+        map.getPane('pane_STORMSURGEADVISORY4_3').style.zIndex = 403;
+        map.getPane('pane_STORMSURGEADVISORY4_3').style['mix-blend-mode'] = 'normal';
+        var layer_STORMSURGEADVISORY4_3 = new L.geoJson(json_STORMSURGEADVISORY4_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_STORMSURGEADVISORY4_3',
+            layerName: 'layer_STORMSURGEADVISORY4_3',
+            pane: 'pane_STORMSURGEADVISORY4_3',
+            onEachFeature: pop_STORMSURGEADVISORY4_3,
+            style: style_STORMSURGEADVISORY4_3_0,
+        });
+        bounds_group.addLayer(layer_STORMSURGEADVISORY4_3);
+        function pop_STORMSURGEADVISORY3_4(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['HAZ'] !== null ? autolinker.link(String(feature.properties['HAZ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SUSCEPTIBILITY'] !== null ? autolinker.link(String(feature.properties['SUSCEPTIBILITY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_STORMSURGEADVISORY3_4_0(feature) {
+            switch(String(feature.properties['SUSCEPTIBILITY'])) {
+                case '3 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY3_4',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,30,30,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '2 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY3_4',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,150,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '1 METER':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY3_4',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,0,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_STORMSURGEADVISORY3_4');
+        map.getPane('pane_STORMSURGEADVISORY3_4').style.zIndex = 404;
+        map.getPane('pane_STORMSURGEADVISORY3_4').style['mix-blend-mode'] = 'normal';
+        var layer_STORMSURGEADVISORY3_4 = new L.geoJson(json_STORMSURGEADVISORY3_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_STORMSURGEADVISORY3_4',
+            layerName: 'layer_STORMSURGEADVISORY3_4',
+            pane: 'pane_STORMSURGEADVISORY3_4',
+            onEachFeature: pop_STORMSURGEADVISORY3_4,
+            style: style_STORMSURGEADVISORY3_4_0,
+        });
+        bounds_group.addLayer(layer_STORMSURGEADVISORY3_4);
+        function pop_STORMSURGEADVISORY2_5(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['HAZ'] !== null ? autolinker.link(String(feature.properties['HAZ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SUSCEPTIBILITY'] !== null ? autolinker.link(String(feature.properties['SUSCEPTIBILITY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_STORMSURGEADVISORY2_5_0(feature) {
+            switch(String(feature.properties['SUSCEPTIBILITY'])) {
+                case '3 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY2_5',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,30,30,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '2 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY2_5',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,150,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '1 METER':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY2_5',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,0,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_STORMSURGEADVISORY2_5');
+        map.getPane('pane_STORMSURGEADVISORY2_5').style.zIndex = 405;
+        map.getPane('pane_STORMSURGEADVISORY2_5').style['mix-blend-mode'] = 'normal';
+        var layer_STORMSURGEADVISORY2_5 = new L.geoJson(json_STORMSURGEADVISORY2_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_STORMSURGEADVISORY2_5',
+            layerName: 'layer_STORMSURGEADVISORY2_5',
+            pane: 'pane_STORMSURGEADVISORY2_5',
+            onEachFeature: pop_STORMSURGEADVISORY2_5,
+            style: style_STORMSURGEADVISORY2_5_0,
+        });
+        bounds_group.addLayer(layer_STORMSURGEADVISORY2_5);
+        function pop_STORMSURGEADVISORY1_6(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['HAZ'] !== null ? autolinker.link(String(feature.properties['HAZ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SUSCEPTIBILITY'] !== null ? autolinker.link(String(feature.properties['SUSCEPTIBILITY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_STORMSURGEADVISORY1_6_0(feature) {
+            switch(String(feature.properties['SUSCEPTIBILITY'])) {
+                case '3 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY1_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,30,30,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '2 METERS':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY1_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,150,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '1 METER':
+                    return {
+                pane: 'pane_STORMSURGEADVISORY1_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,0,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_STORMSURGEADVISORY1_6');
+        map.getPane('pane_STORMSURGEADVISORY1_6').style.zIndex = 406;
+        map.getPane('pane_STORMSURGEADVISORY1_6').style['mix-blend-mode'] = 'normal';
+        var layer_STORMSURGEADVISORY1_6 = new L.geoJson(json_STORMSURGEADVISORY1_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_STORMSURGEADVISORY1_6',
+            layerName: 'layer_STORMSURGEADVISORY1_6',
+            pane: 'pane_STORMSURGEADVISORY1_6',
+            onEachFeature: pop_STORMSURGEADVISORY1_6,
+            style: style_STORMSURGEADVISORY1_6_0,
+        });
+        bounds_group.addLayer(layer_STORMSURGEADVISORY1_6);
+        function pop_STORMSURGEOUTDATED_7(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Descriptio'] !== null ? autolinker.link(String(feature.properties['Descriptio']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_STORMSURGEOUTDATED_7_0() {
+            return {
+                pane: 'pane_STORMSURGEOUTDATED_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(179,11,129,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_STORMSURGEOUTDATED_7');
+        map.getPane('pane_STORMSURGEOUTDATED_7').style.zIndex = 407;
+        map.getPane('pane_STORMSURGEOUTDATED_7').style['mix-blend-mode'] = 'normal';
+        var layer_STORMSURGEOUTDATED_7 = new L.geoJson(json_STORMSURGEOUTDATED_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_STORMSURGEOUTDATED_7',
+            layerName: 'layer_STORMSURGEOUTDATED_7',
+            pane: 'pane_STORMSURGEOUTDATED_7',
+            onEachFeature: pop_STORMSURGEOUTDATED_7,
+            style: style_STORMSURGEOUTDATED_7_0,
+        });
+        bounds_group.addLayer(layer_STORMSURGEOUTDATED_7);
+        function pop_SEALEVELRISE2METERSSUSCEPTIBILITY_8(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Descriptio'] !== null ? autolinker.link(String(feature.properties['Descriptio']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_SEALEVELRISE2METERSSUSCEPTIBILITY_8_0(feature) {
+            switch(String(feature.properties['Descriptio'])) {
+                case 'Top of Head':
+                    return {
+                pane: 'pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(215,25,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Neck Deep':
+                    return {
+                pane: 'pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,174,97,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Waist Deep':
+                    return {
+                pane: 'pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,192,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Knee Deep':
+                    return {
+                pane: 'pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(166,217,106,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Ankle Deep':
+                    return {
+                pane: 'pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(26,150,65,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8');
+        map.getPane('pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8').style.zIndex = 408;
+        map.getPane('pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8').style['mix-blend-mode'] = 'normal';
+        var layer_SEALEVELRISE2METERSSUSCEPTIBILITY_8 = new L.geoJson(json_SEALEVELRISE2METERSSUSCEPTIBILITY_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+            layerName: 'layer_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+            pane: 'pane_SEALEVELRISE2METERSSUSCEPTIBILITY_8',
+            onEachFeature: pop_SEALEVELRISE2METERSSUSCEPTIBILITY_8,
+            style: style_SEALEVELRISE2METERSSUSCEPTIBILITY_8_0,
+        });
+        bounds_group.addLayer(layer_SEALEVELRISE2METERSSUSCEPTIBILITY_8);
+        function pop_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LndslideSu'] !== null ? autolinker.link(String(feature.properties['LndslideSu']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9_0(feature) {
+            switch(String(feature.properties['LndslideSu'])) {
+                case 'HL':
+                    return {
+                pane: 'pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+                opacity: 1,
+                color: 'rgba(227,26,28,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 4.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,26,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'ML':
+                    return {
+                pane: 'pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+                opacity: 1,
+                color: 'rgba(0,150,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 4.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,150,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'LL':
+                    return {
+                pane: 'pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+                opacity: 1,
+                color: 'rgba(255,255,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 4.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'DF':
+                    return {
+                pane: 'pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+                opacity: 1,
+                color: 'rgba(118,227,64,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 4.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(118,227,64,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9');
+        map.getPane('pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9').style.zIndex = 409;
+        map.getPane('pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9').style['mix-blend-mode'] = 'normal';
+        var layer_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9 = new L.geoJson(json_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+            layerName: 'layer_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+            pane: 'pane_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9',
+            onEachFeature: pop_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9,
+            style: style_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9_0,
+        });
+        bounds_group.addLayer(layer_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9);
+        function pop_LIQUEFACTIONSUSCEPTIBILITY_10(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LIQ_LEVEL'] !== null ? autolinker.link(String(feature.properties['LIQ_LEVEL']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_LIQUEFACTIONSUSCEPTIBILITY_10_0(feature) {
+            switch(String(feature.properties['LIQ_LEVEL'])) {
+                case 'High':
+                    return {
+                pane: 'pane_LIQUEFACTIONSUSCEPTIBILITY_10',
+                opacity: 1,
+                color: 'rgba(227,26,28,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,26,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Moderate':
+                    return {
+                pane: 'pane_LIQUEFACTIONSUSCEPTIBILITY_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(120,132,228,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Low':
+                    return {
+                pane: 'pane_LIQUEFACTIONSUSCEPTIBILITY_10',
+                opacity: 1,
+                color: 'rgba(255,255,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,0,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_LIQUEFACTIONSUSCEPTIBILITY_10');
+        map.getPane('pane_LIQUEFACTIONSUSCEPTIBILITY_10').style.zIndex = 410;
+        map.getPane('pane_LIQUEFACTIONSUSCEPTIBILITY_10').style['mix-blend-mode'] = 'normal';
+        var layer_LIQUEFACTIONSUSCEPTIBILITY_10 = new L.geoJson(json_LIQUEFACTIONSUSCEPTIBILITY_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LIQUEFACTIONSUSCEPTIBILITY_10',
+            layerName: 'layer_LIQUEFACTIONSUSCEPTIBILITY_10',
+            pane: 'pane_LIQUEFACTIONSUSCEPTIBILITY_10',
+            onEachFeature: pop_LIQUEFACTIONSUSCEPTIBILITY_10,
+            style: style_LIQUEFACTIONSUSCEPTIBILITY_10_0,
+        });
+        bounds_group.addLayer(layer_LIQUEFACTIONSUSCEPTIBILITY_10);
+        function pop_GROUNDRUPTURE_11(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+        }
+
+        function style_GROUNDRUPTURE_11_0() {
+            return {
+                pane: 'pane_GROUNDRUPTURE_11',
+                opacity: 1,
+                color: 'rgba(255,0,7,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 8.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_GROUNDRUPTURE_11');
+        map.getPane('pane_GROUNDRUPTURE_11').style.zIndex = 411;
+        map.getPane('pane_GROUNDRUPTURE_11').style['mix-blend-mode'] = 'normal';
+        var layer_GROUNDRUPTURE_11 = new L.geoJson(json_GROUNDRUPTURE_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_GROUNDRUPTURE_11',
+            layerName: 'layer_GROUNDRUPTURE_11',
+            pane: 'pane_GROUNDRUPTURE_11',
+            onEachFeature: pop_GROUNDRUPTURE_11,
+            style: style_GROUNDRUPTURE_11_0,
+        });
+        bounds_group.addLayer(layer_GROUNDRUPTURE_11);
+        function pop_GROUNDSHAKINGSUSCEPTIBILITY_12(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['PEIS INTENSITY'] !== null ? autolinker.link(String(feature.properties['PEIS INTENSITY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_GROUNDSHAKINGSUSCEPTIBILITY_12_0(feature) {
+            switch(String(feature.properties['q2wHide_intensity'])) {
+                case '7':
+                    return {
+                pane: 'pane_GROUNDSHAKINGSUSCEPTIBILITY_12',
+                opacity: 1,
+                color: 'rgba(215,132,133,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(215,132,133,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '8':
+                    return {
+                pane: 'pane_GROUNDSHAKINGSUSCEPTIBILITY_12',
+                opacity: 1,
+                color: 'rgba(132,0,1,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(132,0,1,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_GROUNDSHAKINGSUSCEPTIBILITY_12');
+        map.getPane('pane_GROUNDSHAKINGSUSCEPTIBILITY_12').style.zIndex = 412;
+        map.getPane('pane_GROUNDSHAKINGSUSCEPTIBILITY_12').style['mix-blend-mode'] = 'normal';
+        var layer_GROUNDSHAKINGSUSCEPTIBILITY_12 = new L.geoJson(json_GROUNDSHAKINGSUSCEPTIBILITY_12, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_GROUNDSHAKINGSUSCEPTIBILITY_12',
+            layerName: 'layer_GROUNDSHAKINGSUSCEPTIBILITY_12',
+            pane: 'pane_GROUNDSHAKINGSUSCEPTIBILITY_12',
+            onEachFeature: pop_GROUNDSHAKINGSUSCEPTIBILITY_12,
+            style: style_GROUNDSHAKINGSUSCEPTIBILITY_12_0,
+        });
+        bounds_group.addLayer(layer_GROUNDSHAKINGSUSCEPTIBILITY_12);
+        function pop_FLOODSUSCEPTIBILITY_13(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['FloodSusc'] !== null ? autolinker.link(String(feature.properties['FloodSusc']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_FLOODSUSCEPTIBILITY_13_0(feature) {
+            switch(String(feature.properties['FloodSusc'])) {
+                case 'VHF':
+                    return {
+                pane: 'pane_FLOODSUSCEPTIBILITY_13',
+                opacity: 1,
+                color: 'rgba(40,40,110,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(40,40,110,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'HF':
+                    return {
+                pane: 'pane_FLOODSUSCEPTIBILITY_13',
+                opacity: 1,
+                color: 'rgba(60,70,200,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(60,70,200,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'MF':
+                    return {
+                pane: 'pane_FLOODSUSCEPTIBILITY_13',
+                opacity: 1,
+                color: 'rgba(120,60,200,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(120,60,200,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'LF':
+                    return {
+                pane: 'pane_FLOODSUSCEPTIBILITY_13',
+                opacity: 1,
+                color: 'rgba(245,220,245,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(245,220,245,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_FLOODSUSCEPTIBILITY_13');
+        map.getPane('pane_FLOODSUSCEPTIBILITY_13').style.zIndex = 413;
+        map.getPane('pane_FLOODSUSCEPTIBILITY_13').style['mix-blend-mode'] = 'normal';
+        var layer_FLOODSUSCEPTIBILITY_13 = new L.geoJson(json_FLOODSUSCEPTIBILITY_13, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_FLOODSUSCEPTIBILITY_13',
+            layerName: 'layer_FLOODSUSCEPTIBILITY_13',
+            pane: 'pane_FLOODSUSCEPTIBILITY_13',
+            onEachFeature: pop_FLOODSUSCEPTIBILITY_13,
+            style: style_FLOODSUSCEPTIBILITY_13_0,
+        });
+        bounds_group.addLayer(layer_FLOODSUSCEPTIBILITY_13);
+        function pop_RiversCreek_14(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+        }
+
+        function style_RiversCreek_14_0() {
+            return {
+                pane: 'pane_RiversCreek_14',
+                opacity: 1,
+                color: 'rgba(21,255,248,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_RiversCreek_14');
+        map.getPane('pane_RiversCreek_14').style.zIndex = 414;
+        map.getPane('pane_RiversCreek_14').style['mix-blend-mode'] = 'normal';
+        var layer_RiversCreek_14 = new L.geoJson(json_RiversCreek_14, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_RiversCreek_14',
+            layerName: 'layer_RiversCreek_14',
+            pane: 'pane_RiversCreek_14',
+            onEachFeature: pop_RiversCreek_14,
+            style: style_RiversCreek_14_0,
+        });
+        bounds_group.addLayer(layer_RiversCreek_14);
+        map.addLayer(layer_RiversCreek_14);
+        function pop_CITY_ROAD_AND_STREETS_NAME_15(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_CITY_ROAD_AND_STREETS_NAME_15_0() {
+            return {
+                pane: 'pane_CITY_ROAD_AND_STREETS_NAME_15',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_CITY_ROAD_AND_STREETS_NAME_15');
+        map.getPane('pane_CITY_ROAD_AND_STREETS_NAME_15').style.zIndex = 415;
+        map.getPane('pane_CITY_ROAD_AND_STREETS_NAME_15').style['mix-blend-mode'] = 'normal';
+        var layer_CITY_ROAD_AND_STREETS_NAME_15 = new L.geoJson(json_CITY_ROAD_AND_STREETS_NAME_15, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_CITY_ROAD_AND_STREETS_NAME_15',
+            layerName: 'layer_CITY_ROAD_AND_STREETS_NAME_15',
+            pane: 'pane_CITY_ROAD_AND_STREETS_NAME_15',
+            onEachFeature: pop_CITY_ROAD_AND_STREETS_NAME_15,
+            style: style_CITY_ROAD_AND_STREETS_NAME_15_0,
+        });
+        bounds_group.addLayer(layer_CITY_ROAD_AND_STREETS_NAME_15);
+        map.addLayer(layer_CITY_ROAD_AND_STREETS_NAME_15);
+        function pop_SURIGAOCITYBOUNDARY_TEMP_LAND_16(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['name_2'] !== null ? autolinker.link(String(feature.properties['name_2']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AREA_HAS'] !== null ? autolinker.link(String(feature.properties['AREA_HAS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_SURIGAOCITYBOUNDARY_TEMP_LAND_16_0() {
+            return {
+                pane: 'pane_SURIGAOCITYBOUNDARY_TEMP_LAND_16',
+                opacity: 1,
+                color: 'rgba(0,196,0,0.7)',
+                dashArray: '4.0,2.0',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_SURIGAOCITYBOUNDARY_TEMP_LAND_16');
+        map.getPane('pane_SURIGAOCITYBOUNDARY_TEMP_LAND_16').style.zIndex = 416;
+        map.getPane('pane_SURIGAOCITYBOUNDARY_TEMP_LAND_16').style['mix-blend-mode'] = 'normal';
+        var layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16 = new L.geoJson(json_SURIGAOCITYBOUNDARY_TEMP_LAND_16, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_SURIGAOCITYBOUNDARY_TEMP_LAND_16',
+            layerName: 'layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16',
+            pane: 'pane_SURIGAOCITYBOUNDARY_TEMP_LAND_16',
+            onEachFeature: pop_SURIGAOCITYBOUNDARY_TEMP_LAND_16,
+            style: style_SURIGAOCITYBOUNDARY_TEMP_LAND_16_0,
+        });
+        bounds_group.addLayer(layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16);
+        map.addLayer(layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16);
+        var overlaysTree = [
+            {label: '<img src="legend/SURIGAOCITYBOUNDARY_TEMP_LAND_16.png" /> SURIGAO CITY BOUNDARY_TEMP_LAND', layer: layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16},
+            {label: '<img src="legend/CITY_ROAD_AND_STREETS_NAME_15.png" /> CITY_ROAD_AND_STREETS_NAME', layer: layer_CITY_ROAD_AND_STREETS_NAME_15},
+            {label: '<img src="legend/RiversCreek_14.png" /> Rivers/Creek', layer: layer_RiversCreek_14},
+        {label: '<b>HAZARD</b>',  selectAllCheckbox: true, children: [
+            {label: 'FLOOD SUSCEPTIBILITY<br /><table><tr><td style="text-align: center;"><img src="legend/FLOODSUSCEPTIBILITY_13_VeryHigh0.png" /></td><td>Very High</td></tr><tr><td style="text-align: center;"><img src="legend/FLOODSUSCEPTIBILITY_13_High1.png" /></td><td>High</td></tr><tr><td style="text-align: center;"><img src="legend/FLOODSUSCEPTIBILITY_13_Moderate2.png" /></td><td>Moderate</td></tr><tr><td style="text-align: center;"><img src="legend/FLOODSUSCEPTIBILITY_13_Low3.png" /></td><td>Low</td></tr></table>', layer: layer_FLOODSUSCEPTIBILITY_13},
+            {label: 'GROUND SHAKING SUSCEPTIBILITY<br /><table><tr><td style="text-align: center;"><img src="legend/GROUNDSHAKINGSUSCEPTIBILITY_12_PEISINTENSITY70.png" /></td><td>PEIS INTENSITY 7</td></tr><tr><td style="text-align: center;"><img src="legend/GROUNDSHAKINGSUSCEPTIBILITY_12_PEISINTENSITY81.png" /></td><td>PEIS INTENSITY 8</td></tr></table>', layer: layer_GROUNDSHAKINGSUSCEPTIBILITY_12},
+            {label: '<img src="legend/GROUNDRUPTURE_11.png" /> GROUND-RUPTURE', layer: layer_GROUNDRUPTURE_11},
+            {label: 'LIQUEFACTION SUSCEPTIBILITY<br /><table><tr><td style="text-align: center;"><img src="legend/LIQUEFACTIONSUSCEPTIBILITY_10_High0.png" /></td><td>High</td></tr><tr><td style="text-align: center;"><img src="legend/LIQUEFACTIONSUSCEPTIBILITY_10_Moderate1.png" /></td><td>Moderate</td></tr><tr><td style="text-align: center;"><img src="legend/LIQUEFACTIONSUSCEPTIBILITY_10_Low2.png" /></td><td>Low</td></tr></table>', layer: layer_LIQUEFACTIONSUSCEPTIBILITY_10},
+            {label: 'RAIN-INDUCED LANDSLIDE SUSCEPTIBILITY<br /><table><tr><td style="text-align: center;"><img src="legend/RAININDUCEDLANDSLIDESUSCEPTIBILITY_9_High0.png" /></td><td>High</td></tr><tr><td style="text-align: center;"><img src="legend/RAININDUCEDLANDSLIDESUSCEPTIBILITY_9_Moderate1.png" /></td><td>Moderate</td></tr><tr><td style="text-align: center;"><img src="legend/RAININDUCEDLANDSLIDESUSCEPTIBILITY_9_Low2.png" /></td><td>Low</td></tr><tr><td style="text-align: center;"><img src="legend/RAININDUCEDLANDSLIDESUSCEPTIBILITY_9_DebriFlow3.png" /></td><td>Debri Flow</td></tr></table>', layer: layer_RAININDUCEDLANDSLIDESUSCEPTIBILITY_9},
+            {label: 'SEA LEVEL RISE 2 METERS SUSCEPTIBILITY<br /><table><tr><td style="text-align: center;"><img src="legend/SEALEVELRISE2METERSSUSCEPTIBILITY_8_TopofHead0.png" /></td><td>Top of Head</td></tr><tr><td style="text-align: center;"><img src="legend/SEALEVELRISE2METERSSUSCEPTIBILITY_8_NeckDeep1.png" /></td><td>Neck Deep</td></tr><tr><td style="text-align: center;"><img src="legend/SEALEVELRISE2METERSSUSCEPTIBILITY_8_WaistDeep2.png" /></td><td>Waist Deep</td></tr><tr><td style="text-align: center;"><img src="legend/SEALEVELRISE2METERSSUSCEPTIBILITY_8_KneeDeep3.png" /></td><td>Knee Deep</td></tr><tr><td style="text-align: center;"><img src="legend/SEALEVELRISE2METERSSUSCEPTIBILITY_8_AnkleDeep4.png" /></td><td>Ankle Deep</td></tr></table>', layer: layer_SEALEVELRISE2METERSSUSCEPTIBILITY_8},
+            {label: '<img src="legend/STORMSURGEOUTDATED_7.png" /> STORM SURGE (OUTDATED)', layer: layer_STORMSURGEOUTDATED_7},
+            {label: 'STORM SURGE ADVISORY 1<br /><table><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY1_6_3METERS0.png" /></td><td>3 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY1_6_2METERS1.png" /></td><td>2 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY1_6_1METER2.png" /></td><td>1 METER</td></tr></table>', layer: layer_STORMSURGEADVISORY1_6},
+            {label: 'STORM SURGE ADVISORY 2<br /><table><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY2_5_3METERS0.png" /></td><td>3 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY2_5_2METERS1.png" /></td><td>2 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY2_5_1METER2.png" /></td><td>1 METER</td></tr></table>', layer: layer_STORMSURGEADVISORY2_5},
+            {label: 'STORM SURGE ADVISORY 3<br /><table><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY3_4_3METERS0.png" /></td><td>3 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY3_4_2METERS1.png" /></td><td>2 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY3_4_1METER2.png" /></td><td>1 METER</td></tr></table>', layer: layer_STORMSURGEADVISORY3_4},
+            {label: 'STORM SURGE ADVISORY 4<br /><table><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY4_3_3METERS0.png" /></td><td>3 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY4_3_2METERS1.png" /></td><td>2 METERS</td></tr><tr><td style="text-align: center;"><img src="legend/STORMSURGEADVISORY4_3_1METER2.png" /></td><td>1 METER</td></tr></table>', layer: layer_STORMSURGEADVISORY4_3},
+            {label: '<img src="legend/TSUNAMI_2.png" /> TSUNAMI', layer: layer_TSUNAMI_2},]},
+            {label: '<img src="legend/MUNICIPALWATER_SC_1.png" /> MUNICIPAL WATER_S.C', layer: layer_MUNICIPALWATER_SC_1},
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0, radioGroup: 'bm' },]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['name_2'] !== null?String('<div style="color: #000000; font-size: 15pt; font-weight: bold; font-family: \'Arial\', sans-serif;">' + layer.feature.properties['name_2']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_SURIGAOCITYBOUNDARY_TEMP_LAND_16'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        map.addControl(new L.Control.Search({
+            layer: layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'name_2'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        resetLabels([layer_CITY_ROAD_AND_STREETS_NAME_15,layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16]);
+        map.on("zoomend", function(){
+            resetLabels([layer_CITY_ROAD_AND_STREETS_NAME_15,layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_CITY_ROAD_AND_STREETS_NAME_15,layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_CITY_ROAD_AND_STREETS_NAME_15,layer_SURIGAOCITYBOUNDARY_TEMP_LAND_16]);
+        });
+        </script>        
+    </body>
+</html>
